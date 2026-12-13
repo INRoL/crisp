@@ -36,7 +36,7 @@ int main() {
      .pos = {0.0, 0.0, 0.2},
      .mass = 0.1,
      .inertia = {0.000016, 0.000016, 0.000016, 0, 0, 0}},
-    false);
+    {.type = crisp::joint_e::floating});
   body.addGeom({.type = crisp::geometry_e::sphere,
                 .size = crisp::make_sphere_size(0.02)});
 
@@ -52,7 +52,7 @@ int main() {
 }
 ```
 
-`addBody(..., false)` makes the body free to move. `build()` produces the
+The floating joint lets the body move freely. `build()` produces the
 model, and `make_data()` allocates its working state. Keep the model alive while
 using its data.
 
@@ -74,22 +74,23 @@ stepping; `render()` updates the viewer. Set control callbacks before `init()`.
 
 ## Control a model
 
-For direct stepping, write actuator inputs through `data.act.u()` and
-`data.act.udot()` before calling `step`. A feedback controller that needs refreshed
+For direct stepping, write actuator inputs to `data.act` before calling `step`.
+A feedback controller that needs refreshed
 kinematics can run between `step1` and `step2`; see the
 [API reference](api-reference.md#stepping-and-initialization) for their order.
 
 With `AppManager`, install a callback before `init()`:
 
 ```cpp
-app->setControl([](auto const& model, auto const& data, auto u, auto udot) {
-  // Fill u and udot for this model's actuators.
-});
+app->setControl(
+  [](auto const& model, auto const& data, auto q_d, auto v_d, auto f_ff) {
+    // Write targets and forces for the actuated joints.
+  });
 ```
 
-The lambda shows the callback signature. Position actuators take position and
-velocity targets; force actuators take generalized forces. Size and order the
-inputs to match the model. See [Actuation](model-construction.md#actuation) for
+The lambda shows the callback signature. Position targets are arranged like
+the generalized positions; velocity targets and feedforward forces like the
+generalized velocities. See [Actuation](model-construction.md#actuation) for
 the input conventions.
 
 See [Examples](examples.md) for time-dependent controllers. Captured objects

@@ -55,13 +55,11 @@ Always check the result of `load_model` before passing it to `make_data` or
 void reset(model_t const& m, data_t& d);
 void step(model_t const& m, data_t& d);
 void forward(model_t const& m, data_t& d);
-void apply_option(model_t& m, model_t::option_t const& opt);
 ```
 
-- `reset` initializes the simulation time, generalized state, and actuator inputs from the model's initial configuration. It zeroes velocities and actuator velocity targets.
+- `reset` initializes the simulation time and generalized state from the model's initial configuration, sets position targets to the initial positions, and zeroes the other actuator inputs.
 - `step` advances the simulation by one model time step and updates dynamics and contact results in `d`.
 - `forward` updates position-dependent quantities from the current generalized positions. It does not advance time or solve dynamics and contacts.
-- `apply_option` applies simulation options to an existing model. Synchronize access if the model is running in an application.
 
 For feedback control that requires refreshed kinematic quantities before
 actuation, the step is also exposed as:
@@ -81,9 +79,12 @@ its control callback between these two operations.
 
 | Member or view | Meaning |
 | --- | --- |
-| `model.size.nq`, `model.size.nv`, `model.size.nu` | Generalized-position, generalized-velocity, and actuator-input dimensions. |
+| `model.size.nq`, `model.size.nv`, `model.size.nact` | Generalized-position and generalized-velocity dimensions, and actuator count. |
 | `data.state.q()`, `data.state.v()` | Generalized positions and velocities. |
-| `data.act.u()`, `data.act.udot()` | Actuator inputs and velocity targets. Their interpretation depends on actuator type. |
+| `data.act.q_d()`, `data.act.v_d()`, `data.act.f_ff()` | Actuator position targets, velocity targets, and feedforward forces, arranged like `state.q` and `state.v`. |
+| `data.act.f()` | Applied actuator forces. |
+| `data.ft.wrench` | Force-torque sensor readings. |
+| `data.body.f_ext` | External wrenches applied to bodies, in the world frame. |
 | `data.sim.time` | Simulation time in seconds. |
 | `data.size.ncon` | Number of detected contact features. |
 | `data.con.feature` | Contact features containing geometry identifiers, signed gap, normal, and a surface position on each geometry. |
@@ -107,7 +108,7 @@ The callable must accept the following arguments:
 ```cpp
 void control(
   model_t const& m, data_t const& d,
-  Ref<VectorXr> u, Ref<VectorXr> udot);
+  Ref<VectorXr> q_d, Ref<VectorXr> v_d, Ref<VectorXr> f_ff);
 ```
 
 The callback writes actuator inputs for the current step. Install it before
@@ -142,6 +143,15 @@ the duration of that access:
   // Use or copy the required state while the lock is held.
 }
 ```
+
+## Lookup by name
+
+```cpp
+int find_id(model_t const& m, object_e type, string_ref name);
+```
+
+`find_id` returns the index of a named model object, such as a body, joint, or
+geometry, or `-1` if no object of that type has the name.
 
 ## Custom SDF registration
 

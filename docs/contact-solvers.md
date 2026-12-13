@@ -62,7 +62,4 @@ SubADMM can reduce solve time, though it may leave larger residuals than CANAL
 within a limited computation budget. Models with many degrees of freedom or
 contacts can still exceed real-time budgets with either solver.
 
-To change options after construction, use
-[`apply_option`](api-reference.md#stepping-and-initialization) while the simulation is
-stopped or locked. See [Examples](examples.md#simulation-settings) for the
-solver settings.
+See [Examples](examples.md#simulation-settings) for the solver settings.

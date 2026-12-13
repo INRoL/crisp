@@ -1,5 +1,52 @@
 # Release notes
 
+## 1.2.0
+
+CRISP 1.2.0 attaches actuators to joints, adds force-torque sensors and applied
+wrenches, corrects several contact cases, and overhauls the viewer.
+
+### Dynamics and actuation
+
+- Fixed Coriolis terms in the rigid-body dynamics.
+- Replaced the position and force actuator types with a single joint actuator
+  that combines position and velocity feedback with a feedforward force.
+- Added joint armature, implicit joint damping, and initial joint states.
+- Added joint force-torque sensors and per-body applied wrenches.
+
+### Contact
+
+- Corrected box–box normals and plane–convex and plane–mesh contact points.
+- Fixed invalid simulation states caused by convex contacts without a valid
+  normal.
+- Fixed SDF–mesh contacts that could miss deep penetrations.
+- Revised the default CANAL and SubADMM penalty settings.
+
+### Viewer
+
+- Added soft shadows, light and dark themes, section views, and X-ray and
+  see-through modes.
+- Reworked the orbit camera and added body dragging with Ctrl+left drag.
+
+### Packages
+
+- Linux packages now run on glibc 2.28 or later; 1.1.1 required glibc 2.38.
+- Added `CRISP_VERSION` and `crisp::version()`.
+
+### Breaking changes
+
+- `addBody` and `addRobot` take a `joint_t` instead of a `bool`; pass
+  `{.type = crisp::joint_e::floating}` for a free body.
+- `ModelBuilder::addActuator` was removed; use
+  `builder->findJoint(name)->addActuator({.kp = ..., .kd = ...})`.
+- `data.act.u()` and `data.act.udot()` were replaced by `data.act.q_d()`,
+  `data.act.v_d()`, and `data.act.f_ff()`. Control callbacks receive
+  `(model, data, q_d, v_d, f_ff)`.
+- `joint_t::limited`, `apply_option`, `crisp::to_view`,
+  `light_t::shadow_extent`, and `visual_t::bg` were removed. Camera `near` and
+  `far` were renamed `znear` and `zfar`.
+
+See [Update](installation.md#update) for the package refresh procedure.
+
 ## 1.1.1
 
 CRISP 1.1.1 corrects contact-stiffness handling and improves input validation in

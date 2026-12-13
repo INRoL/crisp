@@ -4,7 +4,7 @@
 
 - CMake 3.20 or later
 - A C++20 compiler
-- Windows x86-64, Linux x86-64 or AArch64, or macOS
+- Windows x86-64, Linux x86-64 or AArch64 with glibc 2.28 or later, or macOS 11 or later
 - An OpenGL-capable desktop for the viewer
 - An internet connection during the first CMake configuration
 
@@ -44,10 +44,10 @@ See [Examples](examples.md) for model descriptions and viewer controls.
 ## Update
 
 CMake reuses the release package in `crisp/`. To update an existing checkout,
-remove that generated directory and the CMake build directory, then configure
-and build again. This downloads the latest package and rebuilds the examples
-against its headers and libraries. Review the [Release notes](release-notes.md)
-for API changes.
+pull the repository, remove that generated directory and the CMake build
+directory, then configure and build again. This downloads the latest package
+and rebuilds the examples against its headers and libraries. Review the
+[Release notes](release-notes.md) for API changes.
 
 ## Troubleshooting
 

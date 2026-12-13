@@ -132,16 +132,15 @@ int main() {
         {.pos = {0.5, -0.1, 0.328},
          .mass = 0.07792,
          .inertia = {1.7426e-05, 1.7426e-05, 2.4623e-06, 0, 0, 0}},
-        false);
+        {.type = crisp::joint_e::floating});
     auto &visual_geom = body.addGeom({.con_type = 0, .con_affinity = 0});
     visual_geom.createMesh({.path = "assets/industrealkit/peg_round_16mm.obj"});
     visual_geom.createMaterial({.rgba = {0.9843f, 0.9725f, 0.8784f, 1.0f},
                                 .specular = {0.16f, 0.16f, 0.16f},
                                 .shininess = 36.0f});
     auto &collision_geom = body.addGeom({.visual = false, .mu = steel_mu});
-    collision_geom.createSDF(
-        {.type = peg_sdf_type,
-         .param = crisp::to_view(Eigen::VectorXd{{0.008, 0.05}})});
+    const Eigen::VectorXd peg_param{{0.008, 0.05}};
+    collision_geom.createSDF({.type = peg_sdf_type, .param = peg_param});
   }
 
   {
@@ -179,17 +178,16 @@ int main() {
   for (const auto joint :
        {"panda_joint1", "panda_joint2", "panda_joint3", "panda_joint4",
         "panda_joint5", "panda_joint6", "panda_joint7"}) {
-    builder->addActuator(joint, {.gain = {0, 20000, 2000}});
+    builder->findJoint(joint)->addActuator({.kp = 20000, .kd = 2000});
   }
   for (const auto joint :
        {"finger_joint", "left_inner_knuckle_joint", "left_inner_finger_joint",
         "right_outer_knuckle_joint", "right_inner_knuckle_joint",
         "right_inner_finger_joint"}) {
-    builder->addActuator(joint, {.gain = {0, 200, 20}});
+    builder->findJoint(joint)->addActuator({.kp = 200, .kd = 20});
   }
 
   utils::set_assembly_view(*builder);
-  builder->vis().bg.setOnes();
   utils::add_assembly_lights(*builder);
 
   builder->opt().dt = 5e-3;
@@ -228,8 +226,9 @@ int main() {
       alpha * q_des.segment(13 * 6, 7) + (1 - alpha) * q_des.segment(13 * 5, 7);
 
   auto app = crisp::make_app(std::move(model));
-  app->setControl([&](auto const &, auto const &data, auto control, auto) {
-    update_control(control, data.sim.time, q0_robot, q_des);
+  app->setControl([&](auto const &, auto const &data, auto control, auto,
+                      auto) {
+    update_control(control.head(kControlSize), data.sim.time, q0_robot, q_des);
   });
 
   app->init("Peg insertion", 1600, 900);

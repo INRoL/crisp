@@ -15,6 +15,7 @@ namespace {
 
 constexpr Eigen::Index kControlSize = 13;
 constexpr double kFiniteDifferenceStep = 1e-8;
+constexpr double kGearEdgeRadius = 0.0005;
 
 double sdf_intersection(double a, double b) { return std::max(a, b); }
 
@@ -124,11 +125,15 @@ double gear_with_hub_distance(const Eigen::Vector3d &point, double rotation,
                               double hub_radius, double hub_height,
                               double hub_center) {
   const Eigen::Vector3d gear_point{point[0], point[2], point[1]};
+  // Rounded edges let a tooth slide into the gap it lands next to, as
+  // chamfered teeth do; with sharp edges the teeth jam tip on tip.
   const double gear =
       extrude_sdf(gear_point[2] - 0.5 * gear_thickness,
                   gear_distance_2d(gear_point, rotation, pitch_diameter,
-                                   tooth_count, hole_diameter),
-                  0.5 * gear_thickness);
+                                   tooth_count, hole_diameter) +
+                      kGearEdgeRadius,
+                  0.5 * gear_thickness - kGearEdgeRadius) -
+      kGearEdgeRadius;
 
   const Eigen::Vector3d hub_point{point[0], point[2], point[1] - hub_center};
   const double hub = hollow_cylinder_sdf(hub_point, hub_radius,
@@ -261,7 +266,7 @@ int main() {
          .ipos = {0, 0.009047, 0},
          .mass = 0.04991,
          .inertia = {1.1442e-05, 1.8314e-05, 1.1460e-05, 0, 0, 0}},
-        false);
+        {.type = crisp::joint_e::floating});
     auto &visual_geom = body.addGeom({.con_type = 0, .con_affinity = 0});
     visual_geom.createMesh({.path = "assets/industrealkit/gear_large.obj"});
     visual_geom.createMaterial({.rgba = crisp::oklch(0.70f, 0.060f, 255.0f),
@@ -269,10 +274,9 @@ int main() {
                                 .shininess = 48.0f});
     auto &collision_geom =
         body.addGeom({.visual = false, .mu = pla_mu, .k = pla_k});
-    collision_geom.createSDF({.type = gear_sdf_type,
-                              .param = crisp::to_view(Eigen::VectorXd{
-                                  {0.060, 60.0, 0.010, gear_bore_diameter,
-                                   0.0175, 0.025, 0.0125, 0.0328649}})});
+    const Eigen::VectorXd gear_param{{0.060, 60.0, 0.010, gear_bore_diameter,
+                                      0.0175, 0.025, 0.0125, 0.0328649}};
+    collision_geom.createSDF({.type = gear_sdf_type, .param = gear_param});
   }
 
   {
@@ -283,7 +287,7 @@ int main() {
          .ipos = {0, 0.010432, 0},
          .mass = 0.004823,
          .inertia = {3.8341e-07, 2.7299e-07, 3.8467e-07, 0, 0, 0}},
-        false);
+        {.type = crisp::joint_e::floating});
     auto &visual_geom = body.addGeom({.con_type = 0, .con_affinity = 0});
     visual_geom.createMesh({.path = "assets/industrealkit/gear_small.obj"});
     visual_geom.createMaterial({.rgba = crisp::oklch(0.70f, 0.065f, 155.0f),
@@ -291,11 +295,10 @@ int main() {
                                 .shininess = 48.0f});
     auto &collision_geom =
         body.addGeom({.visual = false, .mu = pla_mu, .k = pla_k});
-    collision_geom.createSDF(
-        {.type = gear_sdf_type,
-         .param = crisp::to_view(
-             Eigen::VectorXd{{0.020, 20.0, 0.010, gear_bore_diameter, 0.0080,
-                              0.025, 0.0125, 0.10763560000000001}})});
+    const Eigen::VectorXd gear_param{{0.020, 20.0, 0.010, gear_bore_diameter,
+                                      0.0080, 0.025, 0.0125,
+                                      0.10763560000000001}};
+    collision_geom.createSDF({.type = gear_sdf_type, .param = gear_param});
   }
 
   {
@@ -306,7 +309,7 @@ int main() {
          .ipos = {0, 0.010545, 0},
          .mass = 0.02577,
          .inertia = {3.5781e-06, 4.5069e-06, 3.5892e-06, 0, 0, 0}},
-        false);
+        {.type = crisp::joint_e::floating});
     auto &visual_geom = body.addGeom({.con_type = 0, .con_affinity = 0});
     visual_geom.createMesh({.path = "assets/industrealkit/gear_medium.obj"});
     visual_geom.createMaterial({.rgba = crisp::oklch(0.70f, 0.070f, 75.0f),
@@ -314,27 +317,25 @@ int main() {
                                 .shininess = 48.0f});
     auto &collision_geom =
         body.addGeom({.visual = false, .mu = pla_mu, .k = pla_k});
-    collision_geom.createSDF(
-        {.type = gear_sdf_type,
-         .param = crisp::to_view(
-             Eigen::VectorXd{{0.040, 40.0, 0.010, gear_bore_diameter, 0.0150,
-                              0.025, 0.0125, 0.052789800000000012}})});
+    const Eigen::VectorXd gear_param{{0.040, 40.0, 0.010, gear_bore_diameter,
+                                      0.0150, 0.025, 0.0125,
+                                      0.052789800000000012}};
+    collision_geom.createSDF({.type = gear_sdf_type, .param = gear_param});
   }
 
   for (const auto joint :
        {"panda_joint1", "panda_joint2", "panda_joint3", "panda_joint4",
         "panda_joint5", "panda_joint6", "panda_joint7"}) {
-    builder->addActuator(joint, {.gain = {0, 20000, 2000}});
+    builder->findJoint(joint)->addActuator({.kp = 20000, .kd = 2000});
   }
   for (const auto joint :
        {"finger_joint", "left_inner_knuckle_joint", "left_inner_finger_joint",
         "right_outer_knuckle_joint", "right_inner_knuckle_joint",
         "right_inner_finger_joint"}) {
-    builder->addActuator(joint, {.gain = {0, 200, 20}});
+    builder->findJoint(joint)->addActuator({.kp = 200, .kd = 20});
   }
 
   utils::set_assembly_view(*builder);
-  builder->vis().bg.setOnes();
   utils::add_assembly_lights(*builder);
 
   builder->opt().dt = 5e-3;
@@ -421,9 +422,11 @@ int main() {
   add_leg(arm_hold, theta, 0, {20.5, 1.0});
 
   auto app = crisp::make_app(std::move(model));
-  app->setControl([&](auto const &, auto const &data, auto control, auto) {
-    update_control(control, data.sim.time, q0_robot, q_des, legs);
-  });
+  app->setControl(
+      [&](auto const &, auto const &data, auto control, auto, auto) {
+        update_control(control.head(kControlSize), data.sim.time, q0_robot,
+                       q_des, legs);
+      });
 
   app->init("Gear assembly", 1600, 900);
   while (app->isOpen()) {

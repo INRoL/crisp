@@ -5,14 +5,20 @@ and visual geometry. Configure it with `ModelBuilder`, then call `build()`.
 
 ## Bodies and joints
 
-A body has a pose, mass, and inertia. `addBody(..., true)` fixes it to the world;
-`addBody(..., false)` creates a freely moving body. Use `Body::addChild` to connect
-a child body with a joint. Public joint types include fixed, floating, revolute,
-and prismatic joints.
+A body has a pose, mass, and inertia. `addBody` attaches it to the world with a
+joint, which is fixed by default; a floating joint creates a freely moving body.
+Use `Body::addChild` to connect a child body with a joint. Public joint types
+include fixed, floating, revolute, and prismatic joints.
 
-`ModelBuilder::addRobot` imports a URDF. Pass an absolute path or a path relative
-to the working directory; mesh paths in the URDF are resolved from the URDF’s
-directory. Check the return value before configuring joints or actuators.
+A joint can specify damping, friction, armature, a motion range, and its
+initial position and velocity. A body without a specified mass takes its mass
+from the density of its geometry.
+
+`ModelBuilder::addRobot` imports a URDF and attaches its root link with a joint,
+fixed by default. Pass an absolute path or a path relative to the working
+directory; mesh paths in the URDF are resolved from the URDF’s directory. Check
+the return value before configuring joints or actuators; `findJoint` returns a
+joint by name.
 
 ## Collision geometry
 
@@ -105,16 +111,25 @@ interface.
 
 ## Actuation
 
-CRISP supports position and force actuators, both attached to joints. For a
-position actuator, `u` specifies a position target and `udot` specifies a
-velocity target. Its three gain entries represent an additive force or torque,
-a position-error gain, and a velocity-error gain. A force actuator uses `u` as a
-generalized force input.
+`Joint::addActuator` attaches an actuator to a revolute or prismatic joint.
+An actuator applies a feedforward force together with position- and
+velocity-error feedback, weighted by the gains `kp` and `kd`. With both gains
+set to zero, it acts as a force actuator:
 
-Check `addActuator`'s return value and keep the actuator ordering consistent with
-your input vector. The model supplies the actuator count as `size.nu`.
-[Using CRISP](using-crisp.md#control-a-model) shows where these inputs enter the
+```cpp
+builder->findJoint("panda_joint1")->addActuator({.kp = 20000, .kd = 2000});
+```
+
+An actuator can also compensate for the weight carried by its joint
+(`gravcomp`) and limit its force (`f_max`).
+[Using CRISP](using-crisp.md#control-a-model) shows where its inputs enter the
 simulation loop.
+
+## Sensors and applied wrenches
+
+`Joint::addFTSensor` adds a force-torque sensor at a joint. Its reading is
+available in `data.ft.wrench` after each step. To apply an external force to a
+body, write a wrench in the world frame to `data.body.f_ext`.
 
 ## Simulation options
 
@@ -151,6 +166,4 @@ step exceeds either configured capacity, CRISP reports the overflow and
 terminates the process instead of growing the workspace during simulation.
 
 See [Contact solvers](contact-solvers.md#numerical-settings) for solver settings.
-To change `opt()` settings after construction, use
-[`apply_option`](api-reference.md#stepping-and-initialization) while the simulation
-is stopped or locked. Capacities must be set before construction.
+Capacities must be set before construction.
